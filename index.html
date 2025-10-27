@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FSM Guard Chase — Tactical Heist AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+    crossorigin="anonymous"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="noir-body">
+  <div class="halftone-bg" aria-hidden="true"></div>
+
+  <div class="container-fluid px-3 px-lg-4 py-3 app-shell">
+    <!-- Top Header -->
+    <header class="comic-panel header-bar mb-3 px-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-3">
+        <!-- Unique SVG Brand Logo -->
+        <svg class="brand-logo" width="44" height="44" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="FSM Guard Chase Logo">
+          <rect x="2" y="2" width="44" height="44" rx="6" fill="#0a0a0c" stroke="#facc15" stroke-width="3" />
+          <path d="M10 34L24 10L38 34H10Z" fill="#ef4444" fill-opacity="0.22" stroke="#ef4444" stroke-width="2.5" stroke-linejoin="round" />
+          <circle cx="24" cy="24" r="6" fill="#facc15" stroke="#0a0a0c" stroke-width="2" />
+          <circle cx="24" cy="24" r="2.2" fill="#0a0a0c" />
+          <circle cx="10" cy="34" r="3" fill="#38bdf8" />
+          <circle cx="38" cy="34" r="3" fill="#22c55e" />
+          <circle cx="24" cy="10" r="3" fill="#ef4444" />
+        </svg>
+        <div>
+          <div class="d-flex align-items-center gap-2">
+            <h1 class="brand-title mb-0">FSM GUARD CHASE</h1>
+            <span class="comic-badge badge-yellow">5-STATE AI</span>
+          </div>
+          <p class="brand-sub mb-0">Tactical Heist Arena // Real-Time Finite State Machine</p>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="btn-group difficulty-group" role="group" aria-label="Difficulty selector">
+          <button type="button" class="btn btn-noir btn-sm active" data-difficulty="rookie">ROOKIE</button>
+          <button type="button" class="btn btn-noir btn-sm" data-difficulty="operative">OPERATIVE</button>
+          <button type="button" class="btn btn-noir btn-sm" data-difficulty="phantom">PHANTOM</button>
+        </div>
+
+        <button id="btn-mute" type="button" class="btn btn-noir btn-sm" title="Toggle Sound (M)">
+          <span id="mute-icon">🔊</span> <span id="mute-label">SFX ON</span>
+        </button>
+        <button id="btn-help" type="button" class="btn btn-noir-yellow btn-sm" data-bs-toggle="modal" data-bs-target="#helpModal">
+          ? BRIEFING
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="row g-3 align-items-start">
+      <!-- Left/Center: Tactical Arena -->
+      <div class="col-12 col-xl-8">
+        <section class="comic-panel arena-panel p-2 p-md-3">
+          <!-- Top HUD Strip -->
+          <div class="hud-strip d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 pb-2">
+            <div class="d-flex flex-wrap align-items-center gap-3">
+              <div class="hud-metric">
+                <span class="hud-label">CORES</span>
+                <span id="hud-cores" class="hud-val text-cyan">0 / 4</span>
+              </div>
+              <div class="hud-metric">
+                <span class="hud-label">ALERT</span>
+                <span id="hud-alert" class="hud-val text-yellow">CLEAR</span>
+              </div>
+              <div class="hud-metric">
+                <span class="hud-label">TIME</span>
+                <span id="hud-time" class="hud-val">00.0s</span>
+              </div>
+              <div class="hud-metric">
+                <span class="hud-label">STAMINA</span>
+                <div class="stamina-bar-wrap" title="Sprint Stamina (Shift)">
+                  <div id="hud-stamina" class="stamina-bar-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+              <span id="hud-status-pill" class="comic-badge badge-dark">INFILTRATING</span>
+            </div>
+          </div>
+
+          <!-- Canvas Container -->
+          <div class="canvas-frame position-relative">
+            <canvas id="game-canvas" width="800" height="560" tabindex="0" aria-label="Tactical Heist Arena"></canvas>
+
+            <!-- End / Pause Overlay -->
+            <div id="canvas-overlay" class="canvas-overlay d-none">
+              <div class="overlay-card comic-panel p-4 text-center">
+                <div id="overlay-badge" class="comic-badge badge-crimson mb-2">BUSTED!</div>
+                <h2 id="overlay-title" class="overlay-title mb-2">DETECTED BY SECURITY</h2>
+                <p id="overlay-desc" class="overlay-desc mb-3">A guard intercepted you inside the sector.</p>
+                <div class="d-flex justify-content-center gap-2">
+                  <button id="btn-overlay-restart" type="button" class="btn btn-noir-yellow">PLAY AGAIN</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Controls -->
+          <div class="controls-bar d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 pt-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button id="btn-reset" type="button" class="btn btn-noir-yellow btn-sm">↻ RESET</button>
+              <button id="btn-pause" type="button" class="btn btn-noir btn-sm">⏸ PAUSE</button>
+              <button id="btn-step" type="button" class="btn btn-noir btn-sm" title="Advance 1 simulation tick">⏭ STEP</button>
+              <button id="btn-autopilot" type="button" class="btn btn-noir btn-sm" title="Watch AI runner navigate & trigger FSM">🤖 AUTO-PILOT</button>
+            </div>
+            <div class="controls-hint text-muted-noir">
+              <kbd>WASD</kbd>/<kbd>ARROWS</kbd> Move &nbsp;•&nbsp; <kbd>SHIFT</kbd> Sprint (Noise) &nbsp;•&nbsp; <kbd>SPACE</kbd> Pause &nbsp;•&nbsp; <kbd>CLICK GUARD</kbd> Inspect
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Sidebar: Live FSM Telemetry -->
+      <div class="col-12 col-xl-4">
+        <aside class="d-flex flex-column gap-3">
+          <!-- Live FSM State Diagram -->
+          <section class="comic-panel p-3">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <h2 class="panel-heading mb-0">LIVE FSM DIAGRAM</h2>
+              <span id="inspected-guard-badge" class="comic-badge badge-yellow">GUARD #1</span>
+            </div>
+
+            <div class="fsm-svg-wrap">
+              <svg id="fsm-diagram" viewBox="0 0 360 270" class="w-100" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <marker id="arrow-dim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#52525b" />
+                  </marker>
+                  <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#facc15" />
+                  </marker>
+                </defs>
+
+                <!-- Transition Edges -->
+                <g class="fsm-edges">
+                  <!-- PATROL -> SUSPICIOUS -->
+                  <path id="edge-PATROL-SUSPICIOUS" d="M 105 46 L 235 46" class="fsm-edge" marker-end="url(#arrow-dim)" />
+                  <text x="170" y="39" class="edge-label">Noise / Glimpse</text>
+
+                  <!-- PATROL -> CHASE -->
+                  <path id="edge-PATROL-CHASE" d="M 62 68 L 154 128" class="fsm-edge" marker-end="url(#arrow-dim)" />
+                  <text x="80" y="108" class="edge-label">LOS</text>
+
+                  <!-- SUSPICIOUS -> CHASE -->
+                  <path id="edge-SUSPICIOUS-CHASE" d="M 278 68 L 204 128" class="fsm-edge" marker-end="url(#arrow-dim)" />
+                  <text x="248" y="108" class="edge-label">Confirm LOS</text>
+
+                  <!-- SUSPICIOUS -> RETURN -->
+                  <path id="edge-SUSPICIOUS-RETURN" d="M 305 68 Q 336 145 274 214" class="fsm-edge" marker-end="url(#arrow-dim)" />
+                  <text x="314" y="150" class="edge-label">Clear</text>
+
+                  <!-- CHASE -> SEARCH -->
+                  <path id="edge-CHASE-SEARCH" d="M 152 162 L 96 206" class="fsm-edge" marker-end="url(#arrow-dim)" />
+                  <text x="90" y="182" class="edge-label">Lost LOS</text>
+
+                  <!-- SEARCH -> CHASE -->
+                  <path id="edge-SEARCH-CHASE" d="M 118 216 L 172 168" class="fsm-edge" marker-end="url(#arrow-dim)" />
+
+                  <!-- SEARCH -> RETURN -->
+                  <path id="edge-SEARCH-RETURN" d="M 134 228 L 222 228" class="fsm-edge" marker-end="url(#arrow-dim)" />
+                  <text x="178" y="244" class="edge-label">Timeout</text>
+
+                  <!-- RETURN -> PATROL -->
+                  <path id="edge-RETURN-PATROL" d="M 232 212 Q 160 190 52 70" class="fsm-edge" marker-end="url(#arrow-dim)" />
+                  <text x="128" y="198" class="edge-label">At Post</text>
+
+                  <!-- RETURN -> CHASE -->
+                  <path id="edge-RETURN-CHASE" d="M 244 206 L 194 166" class="fsm-edge" marker-end="url(#arrow-dim)" />
+
+                  <!-- RETURN -> SUSPICIOUS -->
+                  <path id="edge-RETURN-SUSPICIOUS" d="M 268 204 Q 290 135 280 70" class="fsm-edge" marker-end="url(#arrow-dim)" />
+                </g>
+
+                <!-- State Nodes -->
+                <g id="node-PATROL" class="fsm-node" data-state="PATROL">
+                  <rect x="18" y="24" width="88" height="42" rx="6" />
+                  <text x="62" y="49" text-anchor="middle">PATROL</text>
+                </g>
+
+                <g id="node-SUSPICIOUS" class="fsm-node" data-state="SUSPICIOUS">
+                  <rect x="236" y="24" width="104" height="42" rx="6" />
+                  <text x="288" y="49" text-anchor="middle">SUSPICIOUS</text>
+                </g>
+
+                <g id="node-CHASE" class="fsm-node" data-state="CHASE">
+                  <rect x="134" y="124" width="92" height="42" rx="6" />
+                  <text x="180" y="149" text-anchor="middle">CHASE</text>
+                </g>
+
+                <g id="node-SEARCH" class="fsm-node" data-state="SEARCH">
+                  <rect x="42" y="206" width="92" height="42" rx="6" />
+                  <text x="88" y="231" text-anchor="middle">SEARCH</text>
+                </g>
+
+                <g id="node-RETURN" class="fsm-node" data-state="RETURN">
+                  <rect x="224" y="206" width="92" height="42" rx="6" />
+                  <text x="270" y="231" text-anchor="middle">RETURN</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Guard Selector & Telemetry -->
+            <div class="guard-selector d-flex flex-wrap gap-1 mt-2" id="guard-selector"></div>
+
+            <div class="telemetry-grid mt-2">
+              <div class="tele-box">
+                <span class="tele-label">ACTIVE STATE</span>
+                <span id="tele-state" class="tele-value">PATROL</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-label">SUSPICION</span>
+                <span id="tele-suspicion" class="tele-value">0%</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-label">STATE TIMER</span>
+                <span id="tele-timer" class="tele-value">0.0s</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-label">LAST TRIGGER</span>
+                <span id="tele-trigger" class="tele-value">—</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Live Transition Log -->
+          <section class="comic-panel p-3">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <h2 class="panel-heading mb-0">STATE TRANSITION LOG</h2>
+              <span class="comic-badge badge-dark">REAL-TIME</span>
+            </div>
+            <ul id="transition-log" class="transition-log list-unstyled mb-0"></ul>
+          </section>
+
+          <!-- Compact Legend -->
+          <section class="comic-panel p-3">
+            <h2 class="panel-heading mb-2">STATE &amp; TACTICAL LEGEND</h2>
+            <div class="legend-grid">
+              <div class="legend-item"><span class="dot dot-patrol"></span> <strong>PATROL</strong>: Routine loop</div>
+              <div class="legend-item"><span class="dot dot-suspicious"></span> <strong>SUSPICIOUS</strong>: Noise / ?</div>
+              <div class="legend-item"><span class="dot dot-chase"></span> <strong>CHASE</strong>: Direct LOS / !</div>
+              <div class="legend-item"><span class="dot dot-search"></span> <strong>SEARCH</strong>: Sweep last pos</div>
+              <div class="legend-item"><span class="dot dot-return"></span> <strong>RETURN</strong>: Back to post</div>
+              <div class="legend-item"><span class="dot dot-core"></span> <strong>CORE</strong>: Collect all</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- How-to-Play Modal -->
+  <div class="modal fade" id="helpModal" tabindex="-1" aria-labelledby="helpModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content comic-panel bg-noir text-light">
+        <div class="modal-header border-bottom border-secondary">
+          <h5 class="modal-title brand-title fs-5" id="helpModalLabel">MISSION BRIEFING // FSM GUARD CHASE</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">
+            Infiltrate the sector, collect every glowing <strong>Data Core</strong>, and reach the <strong>Extraction Pad</strong> without being caught.
+          </p>
+          <ul class="mb-3 ps-3">
+            <li><strong>Move:</strong> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrow Keys.</li>
+            <li><strong>Sprint:</strong> Hold <kbd>Shift</kbd> to move faster, emitting comic <strong>Noise Rings</strong> that pull nearby guards into <code>SUSPICIOUS</code>.</li>
+            <li><strong>Cover:</strong> Walls block guard vision cones (raycasted Line-of-Sight).</li>
+            <li><strong>Inspect FSM:</strong> Click any guard on the map to watch its live 5-state transitions in the sidebar.</li>
+            <li><strong>Step &amp; Auto-Pilot:</strong> Use <strong>Pause + Step</strong> to advance one tick at a time, or <strong>Auto-Pilot</strong> to watch an AI runner play.</li>
+          </ul>
+          <div class="p-2 border border-warning rounded bg-black bg-opacity-50">
+            <strong>FSM Cycle:</strong> <code>PATROL</code> → <code>SUSPICIOUS</code> → <code>CHASE</code> → <code>SEARCH</code> → <code>RETURN</code> → <code>PATROL</code>
+          </div>
+        </div>
+        <div class="modal-footer border-top border-secondary">
+          <button type="button" class="btn btn-noir-yellow btn-sm" data-bs-dismiss="modal">GOT IT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"
+  ></script>
+  <script src="app.js"></script>
+</body>
+</html>
